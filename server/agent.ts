@@ -32,14 +32,18 @@ function imageFile(artifact: AgentArtifact): ImageResult | undefined {
 
 export async function presentTurn(response: AgentResponseView): Promise<Turn> {
   const finished = isAgentTerminal(response);
-  const artifacts = (response.final_artifacts.length ? response.final_artifacts : response.artifacts)
-    .filter((artifact) => !artifact.media_type || artifact.media_type === 'image');
+  const finalImages = response.final_artifacts.filter((artifact) => artifact.media_type === 'image');
+  const artifacts = (finalImages.length ? finalImages : response.artifacts)
+    .filter((artifact) => artifact.media_type === 'image' || (!artifact.media_type && artifact.kind === 'media'));
   const images = (await Promise.all(artifacts.map(async (artifact) => {
     const file = imageFile(artifact);
-    if (file || !finished || artifact.media_type !== 'image') return file;
+    if (file || !finished) return file;
 
     try {
-      return imageFile(await agent.artifacts.retrieve(artifact.id, { revision: artifact.revision }));
+      return imageFile(await agent.artifacts.retrieve(artifact.id, {
+        revision: artifact.revision,
+        signal: AbortSignal.timeout(5_000),
+      }));
     } catch {
       return undefined;
     }
