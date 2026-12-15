@@ -75,7 +75,7 @@ export function ImageInspector({ open, image, reference, prompt, disabled, onClo
         <div className="inspector-shell">
           <header className="inspector-bar">
             <div className="inspector-heading">
-              <span className="inspector-badge">Image details</span>
+              <span className="inspector-badge">Darkroom Inspector</span>
               {reference && (
                 <div className="segmented" role="group" aria-label="Inspection view">
                   <button

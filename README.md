@@ -5,7 +5,7 @@ A text-to-image creative chat for people who need a product image they can itera
 ## Version 1
 
 - Generate a still image from a text prompt and show it in the conversation.
-- Refine a generated image in the same conversation by referencing its fal artifact.
+- Refine a generated image in the same conversation and compare it with the original using the Before / After slider.
 - Show queued, generating, input, and failure states. Let users answer agent questions and approvals in context.
 - Reopen sessions saved in this browser, resume an active run after refreshing, and retry uncertain submissions with the same idempotency key.
 
@@ -27,10 +27,11 @@ For the production build, run `npm run build` then `npm start` and open [the bui
 
 ## Quick walkthrough
 
-1. Choose **Cobalt ceramic mug**, then **Generate image**.
+1. Choose **Cobalt ceramic mug**, then **Generate**.
 2. Refresh while the job is queued or generating. The app checks that same response after reload.
 3. If the agent asks a question or requests approval, respond in the thread.
-4. When an image appears, choose **Refine image** and enter *Make the lighting warmer*. **New session** starts a fresh thread, and the sidebar keeps earlier sessions available in the same browser.
+4. When an image appears, choose **Refine image** and enter *Make the lighting warmer*. Open **Before / After** on the refined image and move the slider to compare the two versions.
+5. **New session** starts a fresh thread. The sidebar keeps earlier sessions available in the same browser.
 
 ## How it works
 

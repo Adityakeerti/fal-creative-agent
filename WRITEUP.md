@@ -3,7 +3,7 @@
 ## Version 1
 
 - Generate a still image from a text prompt and display it in the chat.
-- Refine an existing result in the same thread.
+- Refine an existing result in the same thread and compare it with the original.
 - Show generation progress, agent questions and approvals, and actionable errors.
 - Reopen sessions saved in the same browser, recover an active run after refresh, and reuse an uncertain submission when retrying.
 

@@ -1,19 +1,19 @@
 import { useEffect, useRef } from 'react';
 
 const TAU = Math.PI * 2;
-const COLORS = ['#243b39', '#34534f', '#4d716a', '#70a598', '#a8d7c4', '#d9eada'];
+const COLORS = ['#2d261b', '#493920', '#705125', '#a7752b', '#dca745', '#f5d893'];
 
 function cellSeed(column: number, row: number) {
   const value = Math.sin(column * 45.71 + row * 97.83) * 14831.7;
   return value - Math.floor(value);
 }
 
-export function GenerationCanvas({ label }: { label: string }) {
+export function GenerationCanvas({ label, compact = false }: { label: string; compact?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const element = canvas.current;
-    const context = element?.getContext('2d', { alpha: false });
+    const context = element?.getContext('2d', { alpha: compact });
     if (!element || !context) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -30,8 +30,12 @@ export function GenerationCanvas({ label }: { label: string }) {
       if (!context || !columns || !rows) return;
       const cellWidth = width / columns;
       const cellHeight = height / rows;
-      context.fillStyle = '#182623';
-      context.fillRect(0, 0, width, height);
+      if (compact) {
+        context.clearRect(0, 0, width, height);
+      } else {
+        context.fillStyle = '#1c170f';
+        context.fillRect(0, 0, width, height);
+      }
 
       for (let row = 0; row < rows; row++) {
         const y = (row + 0.5) / rows;
@@ -53,6 +57,7 @@ export function GenerationCanvas({ label }: { label: string }) {
           const tileHeight = cellHeight * scale;
 
           context.fillStyle = COLORS[tone];
+          if (compact) context.globalAlpha = wake * 0.52;
           context.fillRect(
             (column + 0.5) * cellWidth - tileWidth / 2 + drift,
             (row + 0.5) * cellHeight - tileHeight / 2,
@@ -61,6 +66,7 @@ export function GenerationCanvas({ label }: { label: string }) {
           );
         }
       }
+      context.globalAlpha = 1;
     }
 
     function tick(now: number) {
@@ -100,7 +106,15 @@ export function GenerationCanvas({ label }: { label: string }) {
       observer.disconnect();
       reducedMotion.removeEventListener('change', updateMotion);
     };
-  }, []);
+  }, [compact]);
+
+  if (compact) {
+    return (
+      <span className="generation-resolve-overlay" aria-hidden="true">
+        <canvas ref={canvas} />
+      </span>
+    );
+  }
 
   return (
     <div className="generation" role="status">

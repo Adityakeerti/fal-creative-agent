@@ -20,16 +20,19 @@ const suggestions = [
   {
     id: 'mug',
     title: 'Cobalt ceramic mug',
+    meta: 'Rim light · Warm stone',
     prompt: 'A studio product photo of a cobalt blue ceramic mug on a warm cream backdrop, with soft directional light and a subtle shadow.',
   },
   {
     id: 'skincare',
     title: 'Botanical glass serum',
+    meta: 'Morning sun · Travertine',
     prompt: 'A clear skincare bottle on pale travertine beside a single eucalyptus stem, with warm morning light and clean editorial styling.',
   },
   {
     id: 'coffee',
     title: 'Matte roast packaging',
+    meta: 'Hard beam · Dark timber',
     prompt: 'An editorial product photo of a matte terracotta coffee bag on a dark timber counter, lit by a narrow beam of afternoon sun.',
   },
 ];
@@ -59,6 +62,8 @@ function App() {
   const isEmpty = thread.entries.length === 0;
   const firstPrompt = thread.entries[0]?.prompt;
   const sessionTitle = firstPrompt && (firstPrompt.length > 42 ? firstPrompt.slice(0, 39) + '…' : firstPrompt);
+
+  const activeCraftCount = CRAFT_CHIPS.filter((chip) => hasChipSnippet(draft, chip.snippet)).length;
 
   function syncScroll(force = false) {
     requestAnimationFrame(() => {
@@ -103,6 +108,14 @@ function App() {
     setDrawerOpen(false);
   }
 
+  const statusBadge = pending
+    ? { tone: 'active', text: thread.active?.state === 'queued' ? 'Queued' : 'Generating' }
+    : waiting
+      ? { tone: 'warn', text: 'Awaiting input' }
+      : thread.problem
+        ? { tone: 'error', text: 'Attention needed' }
+        : { tone: 'idle', text: 'Studio ready' };
+
   const newSession = (
     <button
       type="button"
@@ -116,7 +129,7 @@ function App() {
 
   const promptBox = (
     <form
-      className="composer"
+      className={'composer' + (craftOpen ? ' has-craft' : '')}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -125,7 +138,10 @@ function App() {
       {reference && (
         <div className="reference">
           <img src={reference.url} alt="" />
-          <span>Reference image</span>
+          <div className="reference-meta">
+            <span className="reference-tag">Refining frame</span>
+            <span>Changes apply to this image</span>
+          </div>
           <button
             type="button"
             className="icon-button"
@@ -146,8 +162,10 @@ function App() {
         value={draft}
         placeholder={
           reference
-            ? 'Describe what to change…'
-            : 'Describe the image you want to create…'
+            ? 'Describe the lighting, prop, or material change…'
+            : isEmpty
+              ? 'Describe your subject, surface, and light…'
+              : 'Describe your next frame or a refinement…'
         }
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
@@ -160,7 +178,7 @@ function App() {
 
       {craftOpen && (
         <div className="craft-panel" aria-label="Prompt craft modifiers">
-          <div className="craft-tabs" role="group" aria-label="Prompt option categories">
+          <div className="craft-tabs" role="group" aria-label="Modifier categories">
             {CRAFT_CATEGORIES.map((category) => (
               <button
                 key={category}
@@ -198,25 +216,34 @@ function App() {
 
       <div className="composer-bottom">
         <div className="composer-tools">
+          {waiting ? (
+            <span className="composer-mode is-waiting">Answer prompt above to continue</span>
+          ) : (
+            <span className="composer-mode">
+              <span className="photo-icon" aria-hidden="true" />
+              {reference ? 'Image edit' : 'Text to image'}
+            </span>
+          )}
+
           <button
             type="button"
-            className={'craft-toggle' + (craftOpen ? ' is-lit' : '')}
+            className={'craft-toggle' + (craftOpen || activeCraftCount > 0 ? ' is-lit' : '')}
             aria-expanded={craftOpen}
             onClick={() => setCraftOpen((open) => !open)}
           >
-            Prompt options
+            <span>Craft</span>
+            {activeCraftCount > 0 && <span className="craft-count">{activeCraftCount}</span>}
           </button>
-          {waiting && <span className="composer-mode">Answer the question above to continue.</span>}
         </div>
 
         <div className="composer-submit">
-          {draft.length > MAX_PROMPT_LENGTH - 150 && (
+          {draft.length > 0 && (
             <span className="char-count" aria-hidden="true">
               {draft.length}/{MAX_PROMPT_LENGTH}
             </span>
           )}
           <button className="primary send" type="submit" disabled={!canSend}>
-            {reference ? 'Refine image' : 'Generate image'}
+            {reference ? 'Refine' : 'Generate'} <span aria-hidden="true">↑</span>
           </button>
         </div>
       </div>
@@ -237,7 +264,10 @@ function App() {
         <div className="rail-head">
           <div className="brand">
             <Mark />
-            <span>Stillroom</span>
+            <div className="brand-copy">
+              <span>Stillroom</span>
+              <small>Darkroom Studio</small>
+            </div>
           </div>
           <button
             type="button"
@@ -254,10 +284,11 @@ function App() {
         <div className="rail-history">
           <div className="rail-section-label">
             <span>Sessions</span>
+            {thread.history.length > 0 && <span className="rail-count">{thread.history.length}</span>}
           </div>
 
           {thread.history.length === 0 ? (
-            <p className="rail-empty">No sessions yet</p>
+            <p className="rail-empty">Your studio sessions appear here as you create.</p>
           ) : (
             <ul className="session-list">
               {thread.history.map((session) => {
@@ -267,6 +298,7 @@ function App() {
                   .reverse()
                   .flatMap((entry) => entry.turn?.images ?? [])
                   .at(-1);
+                const turnCount = session.entries.length;
                 const sessionRunning = session.entries.at(-1)?.turn?.state === 'queued'
                   || session.entries.at(-1)?.turn?.state === 'generating';
 
@@ -287,7 +319,9 @@ function App() {
                       </span>
                       <span className="session-meta">
                         <span className="session-name">{leadPrompt}</span>
-                        <span className="session-sub">{sessionRunning ? 'Generating image' : formatRelativeTime(session.updatedAt)}</span>
+                        <span className="session-sub">
+                          {turnCount} {turnCount === 1 ? 'frame' : 'frames'} · {formatRelativeTime(session.updatedAt)}
+                        </span>
                       </span>
                     </button>
                     <button
@@ -308,6 +342,15 @@ function App() {
           )}
         </div>
 
+        <div className="rail-footer">
+          <div className="rail-spec">
+            <span className="spec-dot" aria-hidden="true" />
+            <div>
+              <strong>Flux Schnell &amp; Nano Banana</strong>
+              <span>Enter to generate · Shift+Enter newline</span>
+            </div>
+          </div>
+        </div>
       </aside>
 
       <div className="studio">
@@ -323,25 +366,35 @@ function App() {
             </button>
             <div className="mobile-brand brand"><Mark /> Stillroom</div>
             <div className="desktop-title">
-              {sessionTitle ?? 'Image studio'}
+              {sessionTitle ?? 'New darkroom session'}
             </div>
           </div>
 
-          <div className="mobile-action">{newSession}</div>
+          <div className="topbar-right">
+            <span className={'status-pill tone-' + statusBadge.tone}>
+              <span className="status-led" aria-hidden="true" />
+              {statusBadge.text}
+            </span>
+            <div className="mobile-action">{newSession}</div>
+          </div>
         </header>
 
         <main className={isEmpty ? 'main main-empty' : 'main main-thread'}>
           {isEmpty ? (
             <section className="welcome layout" aria-labelledby="page-title">
+              <div className="welcome-glow" aria-hidden="true" />
               <div className="welcome-copy">
-                <h1 id="page-title">Create an image</h1>
-                <p>Describe the subject, setting, and lighting. You can refine the result in this session.</p>
+                <h1 id="page-title">Direct your next still.</h1>
+                <p>Describe subject, surface, and light. Refine any frame inside the same studio thread.</p>
               </div>
 
               {promptBox}
 
               <section className="suggestions" aria-labelledby="examples-title">
-                <h2 id="examples-title">Example prompts</h2>
+                <div className="suggestions-head">
+                  <h2 id="examples-title">Try a study</h2>
+                  <span className="suggestions-hint">Click to load into composer</span>
+                </div>
                 <div className="suggestion-list">
                   {suggestions.map((suggestion) => (
                     <button
@@ -350,8 +403,16 @@ function App() {
                       className="suggestion"
                       onClick={() => usePrompt(suggestion.prompt)}
                     >
-                      <span className={'sample sample-' + suggestion.id} aria-hidden="true" />
-                      <span className="suggestion-title">{suggestion.title}</span>
+                      <span className={'sample sample-' + suggestion.id} aria-hidden="true">
+                        <span className="sample-reticle" />
+                      </span>
+                      <span className="suggestion-body">
+                        <span className="suggestion-title">
+                          {suggestion.title}
+                          <span aria-hidden="true">↗</span>
+                        </span>
+                        <span className="suggestion-meta">{suggestion.meta}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -377,8 +438,8 @@ function App() {
                     const label = !turn
                       ? 'Sending prompt…'
                       : turn.state === 'queued'
-                        ? 'Waiting in queue…'
-                        : 'Creating image…';
+                        ? 'Queued in studio…'
+                        : 'Synthesizing frame…';
 
                     return (
                       <article className="turn" key={entry.id}>
@@ -386,7 +447,7 @@ function App() {
                           {entry.reference && (
                             <div className="user-ref">
                               <img src={entry.reference.url} alt="Image to refine" />
-                              <span>Reference image</span>
+                              <span>Refining frame</span>
                             </div>
                           )}
                           <p>{entry.prompt}</p>
@@ -396,6 +457,9 @@ function App() {
                           <div className="agent-label">
                             <Mark />
                             <span>Stillroom</span>
+                            {entry.createdAt && (
+                              <span className="agent-time">{formatRelativeTime(entry.createdAt)}</span>
+                            )}
                           </div>
                           <div className="agent-content">
                             {showProgress && <GenerationCanvas label={label} />}
