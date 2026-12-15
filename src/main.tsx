@@ -74,12 +74,11 @@ function App() {
               </div>
               <div className="agent-message">
                 <span className="message-label"><span className="agent-mark" aria-hidden="true">✳</span> Stillroom</span>
-                {turn?.text && <p className="agent-copy">{turn.text}</p>}
                 {isCurrent && (!turn || thread.isRunning) && !thread.problem && <p className="progress" role="status">
                   <span aria-hidden="true" className="spinner" />
                   {!turn ? 'Sending prompt…' : turn.state === 'queued' ? 'In the queue…' : 'Creating your image…'}
                 </p>}
-                {turn?.detail && <p className="detail" role={turn.state === 'failed' ? 'status' : undefined}>{turn.detail}</p>}
+                {turn?.detail && turn.state !== 'ready' && <p className="detail" role={turn.state === 'failed' ? 'status' : undefined}>{turn.detail}</p>}
                 {turn?.images.map((image, index) => <figure className="result" key={image.artifactId}>
                   <a href={image.url} target="_blank" rel="noreferrer" aria-label={'Open generated image ' + (index + 1)}>
                     <img src={image.url} alt={'Generated image for: ' + entry.prompt} />

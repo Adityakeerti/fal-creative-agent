@@ -33,7 +33,6 @@ export type Turn = {
   id: string;
   conversationId: string;
   state: 'queued' | 'generating' | 'needs_input' | 'ready' | 'failed';
-  text: string;
   images: ImageResult[];
   inputs: InputRequest[];
   detail?: string;
@@ -45,6 +44,7 @@ export type CreateTurn = {
   prompt: string;
   conversationId?: string;
   artifactId?: string;
+  imagePolicy?: 'assignment-v1';
 };
 
 export type AnswerTurn = { key: string; inputRequestId: string; answer: InputAnswer };

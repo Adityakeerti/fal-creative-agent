@@ -92,7 +92,8 @@ export function useThread() {
     setSession({
       entries: [...session.entries, { id: key, prompt, reference }],
       command: { kind: 'create', body: {
-        key, prompt, conversationId: active?.conversationId, artifactId: reference?.artifactId,
+        key, prompt, conversationId: active?.conversationId,
+        artifactId: reference?.artifactId, imagePolicy: 'assignment-v1',
       } },
     });
   }

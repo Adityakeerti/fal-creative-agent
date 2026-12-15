@@ -11,6 +11,7 @@ const create = z.object({
   prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH),
   conversationId: id.optional(),
   artifactId: id.optional(),
+  imagePolicy: z.literal('assignment-v1').optional(),
 }).refine((command) => !command.artifactId || !!command.conversationId);
 
 const answer = z.object({
@@ -72,6 +73,9 @@ export const apiError: ErrorRequestHandler = (error, _req, res, next) => {
   }
   if (error instanceof AgentRequestError) {
     const status = error.status;
+    if (status === 403 && /account is locked/i.test(error.message)) {
+      return res.status(403).json({ error: 'The fal account is locked. Check its credit balance or contact the account owner.' });
+    }
     if (status === 401 || status === 403) {
       return res.status(502).json({ error: 'fal rejected the server key. Check its Agent permissions.' });
     }

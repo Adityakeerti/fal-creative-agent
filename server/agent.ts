@@ -6,9 +6,17 @@ export const falKey = process.env.FAL_KEY?.trim();
 export const agent = createFalClient({ credentials: falKey, retry: { maxRetries: 1 } }).agent;
 
 export function imageRequest(command: CreateTurn): AgentRequest {
+  // A saved request from an earlier browser session must keep its original fal body.
+  const assignmentPolicy = command.imagePolicy === 'assignment-v1';
   const instruction = [
     'Create or refine one still image only. Use the conversation and any attached image as context.',
     'If a request is for another medium, explain that this workspace creates still images.',
+    ...(assignmentPolicy ? [
+      'Use only these text-to-image endpoints: fal-ai/flux/schnell, fal-ai/flux/dev, google/nano-banana-2.1, openai/gpt-image-2.',
+      'Use only these editing endpoints: google/nano-banana-2.1/edit, openai/gpt-image-2/edit.',
+      'Default to fal-ai/flux/schnell for a new image and google/nano-banana-2.1/edit for a referenced image. Use a different permitted model only if the user requests it.',
+      'Request one output in one generation call. If that call fails, stop. Ask necessary questions through structured input requests.',
+    ] : []),
     `User request: ${command.prompt}`,
   ].join('\n');
 
@@ -58,7 +66,6 @@ export async function presentTurn(response: AgentResponseView): Promise<Turn> {
     id: response.id,
     conversationId: response.fal.conversation_id,
     state: response.fal.phase === 'queued' ? 'queued' : 'generating',
-    text: response.output_text,
     inputs,
     images,
   };
@@ -72,14 +79,11 @@ export async function presentTurn(response: AgentResponseView): Promise<Turn> {
     if (!inputs.length) turn.detail = 'The agent paused without a question. Check this run again.';
   } else if (finished && images.length) {
     turn.state = 'ready';
-    if (failedOperation || response.status !== 'completed') {
-      turn.detail = 'Some steps failed. The available images are shown below.';
-    }
   } else if (finished) {
     turn.state = 'failed';
     if (response.status === 'cancelled') turn.detail = 'Generation was cancelled.';
-    else if (failedOperation || response.status === 'failed') turn.detail = 'Image generation failed. Try this prompt again or revise it.';
-    else turn.detail = 'The agent finished without a usable image. Try a more specific image prompt.';
+    else if (failedOperation || response.status === 'failed') turn.detail = 'The image couldn’t be generated. Try the same prompt again or edit it.';
+    else turn.detail = 'No image came back for this prompt. Try describing the subject and lighting, or choose an example prompt.';
   }
 
   return turn;
