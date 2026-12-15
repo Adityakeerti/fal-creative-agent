@@ -3,4 +3,5 @@ dist/
 .env*
 !.env.example
 *.tsbuildinfo
+.vercel/
 .DS_Store

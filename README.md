@@ -23,7 +23,15 @@ You need Node.js 22.22 or later and a fal account with Agent access and generati
 2. Copy `.env.example` to `.env` and set `FAL_KEY` to a fal key with the **AGENT** permission preset. Keep it in the server environment. Generation can use account credits. [fal Agent quickstart](https://fal.ai/docs/documentation/agent/sdk/quickstart)
 3. Run `npm run dev` and open [the local app](http://127.0.0.1:5173).
 
-For the production build, run `npm run build` then `npm start` and open [the built app](http://127.0.0.1:3001). The production server defaults to loopback. `HOST` and `PORT` are optional server settings. The Vite development proxy uses the default API port. V1 is a local, single-user app. A shared deployment would require access controls and per-user response ownership.
+For the production build, run `npm run build` then `npm start` and open [the built app](http://127.0.0.1:3001). The production server defaults to loopback. `HOST` and `PORT` are optional server settings. The Vite development proxy uses the default API port. Local mode is intended for a single user. A public multi-user deployment would require per-user response ownership.
+
+## Host a reviewer demo on Vercel
+
+1. Import this repository into Vercel. The project configuration builds the Vite frontend into `dist` and exposes the turn API through Node.js functions on the same origin.
+2. In the Vercel project’s Production environment, add `FAL_KEY` and `DEMO_ACCESS_CODE` as server-side secrets. Use a randomly generated access code of at least 24 characters, for example `openssl rand -hex 16`.
+3. Deploy and open the production URL. The browser prompts for the username `reviewer` and the access code. Share those review details privately with the intended reviewers. The app uses one shared reviewer identity for this demo.
+
+The hosted page and turn API require the reviewer code. A missing or short code blocks access to both. The local `npm run dev` and `npm start` commands retain their existing workflow.
 
 ## Quick walkthrough
 
