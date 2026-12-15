@@ -5,15 +5,36 @@ import { MAX_PROMPT_LENGTH } from '../shared/turn.ts';
 import type { ImageResult } from '../shared/turn.ts';
 import { Clarification } from './Clarification.tsx';
 import { GenerationCanvas } from './GenerationCanvas.tsx';
+import {
+  CRAFT_CHIPS,
+  type CraftCategory,
+  formatRelativeTime,
+  hasChipSnippet,
+  toggleChipSnippet,
+} from './promptCraft.ts';
 import { ResultImage } from './ResultImage.tsx';
 import { useThread } from './thread.ts';
 import './style.css';
 
 const suggestions = [
-  { id: 'mug', title: 'Studio product shot', prompt: 'A studio product photo of a cobalt blue ceramic mug on a warm cream backdrop, with soft directional light and a subtle shadow.' },
-  { id: 'skincare', title: 'Skincare campaign', prompt: 'A clear skincare bottle on pale travertine beside a single eucalyptus stem, with warm morning light and clean editorial styling.' },
-  { id: 'coffee', title: 'Coffee packaging', prompt: 'An editorial product photo of a matte terracotta coffee bag on a dark timber counter, lit by a narrow beam of afternoon sun.' },
+  {
+    id: 'mug',
+    title: 'Cobalt ceramic mug',
+    prompt: 'A studio product photo of a cobalt blue ceramic mug on a warm cream backdrop, with soft directional light and a subtle shadow.',
+  },
+  {
+    id: 'skincare',
+    title: 'Botanical glass serum',
+    prompt: 'A clear skincare bottle on pale travertine beside a single eucalyptus stem, with warm morning light and clean editorial styling.',
+  },
+  {
+    id: 'coffee',
+    title: 'Matte roast packaging',
+    prompt: 'An editorial product photo of a matte terracotta coffee bag on a dark timber counter, lit by a narrow beam of afternoon sun.',
+  },
 ];
+
+const CRAFT_CATEGORIES: CraftCategory[] = ['Lighting', 'Lens & Film', 'Backdrop'];
 
 function Mark() {
   return <span className="mark" aria-hidden="true"><i /><i /><i /><i /></span>;
@@ -23,16 +44,21 @@ function App() {
   const thread = useThread();
   const [draft, setDraft] = useState('');
   const [reference, setReference] = useState<ImageResult>();
+  const [craftOpen, setCraftOpen] = useState(false);
+  const [craftTab, setCraftTab] = useState<CraftCategory>('Lighting');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const composer = useRef<HTMLTextAreaElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
   const followTail = useRef(true);
+
   const lastId = thread.entries.at(-1)?.id;
   const pending = !!thread.command || thread.isRunning || thread.checking;
   const waiting = thread.active?.state === 'needs_input';
   const canSend = !pending && !waiting && !!draft.trim();
   const isEmpty = thread.entries.length === 0;
   const firstPrompt = thread.entries[0]?.prompt;
-  const sessionTitle = firstPrompt && (firstPrompt.length > 38 ? firstPrompt.slice(0, 35) + '…' : firstPrompt);
+  const sessionTitle = firstPrompt && (firstPrompt.length > 42 ? firstPrompt.slice(0, 39) + '…' : firstPrompt);
 
   function syncScroll(force = false) {
     requestAnimationFrame(() => {
@@ -43,7 +69,7 @@ function App() {
 
   useEffect(() => {
     syncScroll(true);
-  }, [lastId]);
+  }, [lastId, thread.activeId]);
 
   useEffect(() => {
     syncScroll();
@@ -61,145 +87,398 @@ function App() {
     thread.submit(draft.trim(), reference);
     setDraft('');
     setReference(undefined);
+    setCraftOpen(false);
   }
 
   function resetThread() {
     thread.newThread();
+    setDrawerOpen(false);
     usePrompt('');
   }
 
-  const newSession = <button type="button" className="new-session"
-    disabled={isEmpty || (pending && !thread.problem)} onClick={resetThread}>
-    <span aria-hidden="true">+</span> New session
-  </button>;
+  function switchSession(sessionId: string) {
+    thread.selectSession(sessionId);
+    setReference(undefined);
+    setDraft('');
+    setDrawerOpen(false);
+  }
 
-  const promptBox = <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    {reference && <div className="reference">
-      <img src={reference.url} alt="" />
-      <span>Refining this image</span>
-      <button type="button" className="icon-button" aria-label="Remove reference image"
-        onClick={() => setReference(undefined)}>×</button>
-    </div>}
-    <label className="visually-hidden" htmlFor="prompt">Image prompt</label>
-    <textarea id="prompt" ref={composer} rows={2} maxLength={MAX_PROMPT_LENGTH} value={draft}
-      placeholder={reference ? 'Describe what you want to change…'
-        : isEmpty ? 'Describe the image you want to create…' : 'Describe your next image or a refinement…'}
-      onChange={(event) => setDraft(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          submit();
+  const newSession = (
+    <button
+      type="button"
+      className="new-session"
+      disabled={isEmpty && !reference}
+      onClick={resetThread}
+    >
+      <span aria-hidden="true">+</span> New session
+    </button>
+  );
+
+  const promptBox = (
+    <form
+      className="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {reference && (
+        <div className="reference">
+          <img src={reference.url} alt="" />
+          <span>Reference image</span>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Remove reference image"
+            onClick={() => setReference(undefined)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <label className="visually-hidden" htmlFor="prompt">Image prompt</label>
+      <textarea
+        id="prompt"
+        ref={composer}
+        rows={isEmpty ? 3 : 2}
+        maxLength={MAX_PROMPT_LENGTH}
+        value={draft}
+        placeholder={
+          reference
+            ? 'Describe what to change…'
+            : 'Describe the image you want to create…'
         }
-      }} />
-    <div className="composer-bottom">
-      {waiting ? <span className="composer-mode">Answer above to continue</span>
-        : <span className="composer-mode"><span className="photo-icon" aria-hidden="true" />
-          {reference ? 'Image edit' : 'Text to image'}
-        </span>}
-      <button className="primary send" type="submit" disabled={!canSend}>
-        {reference ? 'Refine' : 'Generate'} <span aria-hidden="true">↑</span>
-      </button>
-    </div>
-  </form>;
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            submit();
+          }
+        }}
+      />
 
-  return <div className="workspace">
-    <aside className="rail" aria-label="Studio sidebar">
-      <div className="brand"><Mark /> Stillroom</div>
-      {newSession}
-      {sessionTitle && <div className="rail-session">
-        <p>Current session</p>
-        <button type="button" className="session-link" title={firstPrompt}
-          onClick={() => conversation.current?.scrollTo({ top: 0, behavior: 'instant' })}>
-          <span className="photo-icon" aria-hidden="true" />
-          <span>{sessionTitle}</span>
-        </button>
-      </div>}
-    </aside>
-
-    <div className="studio">
-      <header className="topbar">
-        <div className="mobile-brand brand"><Mark /> Stillroom</div>
-        <div className="desktop-title">Image studio</div>
-        <div className="mobile-action">{newSession}</div>
-      </header>
-
-      <main className={isEmpty ? 'main main-empty' : 'main main-thread'}>
-        {isEmpty ? <section className="welcome layout" aria-labelledby="page-title">
-          <div className="welcome-copy">
-            <h1 id="page-title">What do you want to make?</h1>
-            <p>Start with a description. Refine the image in the same conversation.</p>
+      {craftOpen && (
+        <div className="craft-panel" aria-label="Prompt craft modifiers">
+          <div className="craft-tabs" role="group" aria-label="Prompt option categories">
+            {CRAFT_CATEGORIES.map((category) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={craftTab === category}
+                className={craftTab === category ? 'craft-tab is-active' : 'craft-tab'}
+                onClick={() => setCraftTab(category)}
+              >
+                {category}
+              </button>
+            ))}
           </div>
-          {promptBox}
-          <section className="suggestions" aria-labelledby="examples-title">
-            <h2 id="examples-title">Try a prompt</h2>
-            <div className="suggestion-list">
-              {suggestions.map((suggestion) => <button key={suggestion.id} type="button"
-                className="suggestion" onClick={() => usePrompt(suggestion.prompt)}>
-                <span className={'sample sample-' + suggestion.id} aria-hidden="true" />
-                <span className="suggestion-title">{suggestion.title}<span aria-hidden="true">↗</span></span>
-              </button>)}
-            </div>
-          </section>
-        </section> : <>
-          <h1 className="visually-hidden">Creative session</h1>
-          <div className="conversation" ref={conversation} onScroll={(event) => {
-            const element = event.currentTarget;
-            followTail.current = element.scrollHeight - element.clientHeight - element.scrollTop < 110;
-          }}>
-            <section className="thread layout" aria-label="Creative conversation">
-              {thread.entries.map((entry) => {
-                const turn = entry.turn;
-                const isCurrent = lastId === entry.id;
-                const showProgress = isCurrent && (!turn || thread.isRunning)
-                  && !thread.problem && !turn?.images.length;
-                const label = !turn ? 'Sending prompt…' : turn.state === 'queued' ? 'Queued…' : 'Creating your image…';
+          <div className="craft-chips">
+            {CRAFT_CHIPS.filter((chip) => chip.category === craftTab).map((chip) => {
+              const active = hasChipSnippet(draft, chip.snippet);
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={active}
+                  className={active ? 'craft-chip is-selected' : 'craft-chip'}
+                  onClick={() => {
+                    setDraft((current) => toggleChipSnippet(current, chip.snippet));
+                    composer.current?.focus();
+                  }}
+                >
+                  <span className="craft-chip-plus" aria-hidden="true">{active ? '✓' : '+'}</span>
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
-                return <article className="turn" key={entry.id}>
-                  <div className="user-message">
-                    {entry.reference && <img src={entry.reference.url} alt="Image to refine" />}
-                    <p>{entry.prompt}</p>
-                  </div>
-                  <div className="agent-message">
-                    <div className="agent-label"><Mark /><span>Stillroom</span></div>
-                    <div className="agent-content">
-                      {showProgress && <GenerationCanvas label={label} />}
-                      {turn?.images.map((image) => <ResultImage key={image.artifactId + image.url}
-                        image={image} prompt={entry.prompt} disabled={pending || waiting}
-                        onRefine={() => usePrompt('', image)} onLoadChanged={syncScroll} />)}
-                      {turn?.state === 'failed' && <div className="notice" role="status">
-                        <h3>{turn.detail === 'Generation was cancelled.' ? 'Generation cancelled' : 'No image generated'}</h3>
-                        <p>{turn.detail ?? 'Try the prompt again or edit it.'}</p>
-                        {isCurrent && <button type="button" className="quiet-button"
-                          onClick={() => usePrompt(entry.prompt, entry.reference)}>Edit prompt</button>}
-                      </div>}
-                      {isCurrent && waiting && !turn?.retryInputId && turn?.inputs.map((request) => (
-                        <Clarification key={request.id} request={request} disabled={pending}
-                          onAnswer={(value) => thread.answer(request.id, value)} />
-                      ))}
-                      {isCurrent && waiting && !turn?.inputs.length && !thread.problem && !thread.command && (
-                        <div className="notice" role="status">
-                          <p>{turn?.detail ?? 'The agent paused. Check the run for an update.'}</p>
-                          <button type="button" className="quiet-button" disabled={thread.checking}
-                            onClick={thread.reconnect}>Check run</button>
-                        </div>
-                      )}
-                      {isCurrent && thread.problem && <div className="notice" role="alert">
-                        <p>{thread.problem}</p>
-                        <button type="button" className="quiet-button" onClick={thread.reconnect}>
-                          {thread.command ? 'Retry request' : 'Reconnect'}
-                        </button>
-                      </div>}
-                    </div>
-                  </div>
-                </article>;
+      <div className="composer-bottom">
+        <div className="composer-tools">
+          <button
+            type="button"
+            className={'craft-toggle' + (craftOpen ? ' is-lit' : '')}
+            aria-expanded={craftOpen}
+            onClick={() => setCraftOpen((open) => !open)}
+          >
+            Prompt options
+          </button>
+          {waiting && <span className="composer-mode">Answer the question above to continue.</span>}
+        </div>
+
+        <div className="composer-submit">
+          {draft.length > MAX_PROMPT_LENGTH - 150 && (
+            <span className="char-count" aria-hidden="true">
+              {draft.length}/{MAX_PROMPT_LENGTH}
+            </span>
+          )}
+          <button className="primary send" type="submit" disabled={!canSend}>
+            {reference ? 'Refine image' : 'Generate image'}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+
+  return (
+    <div className="workspace">
+      {drawerOpen && (
+        <div
+          className="rail-backdrop"
+          aria-hidden="true"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      <aside className={'rail' + (drawerOpen ? ' is-open' : '')} aria-label="Studio sidebar">
+        <div className="rail-head">
+          <div className="brand">
+            <Mark />
+            <span>Stillroom</span>
+          </div>
+          <button
+            type="button"
+            className="icon-button rail-close"
+            aria-label="Close sidebar"
+            onClick={() => setDrawerOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+
+        {newSession}
+
+        <div className="rail-history">
+          <div className="rail-section-label">
+            <span>Sessions</span>
+          </div>
+
+          {thread.history.length === 0 ? (
+            <p className="rail-empty">No sessions yet</p>
+          ) : (
+            <ul className="session-list">
+              {thread.history.map((session) => {
+                const isSelected = session.id === thread.activeId;
+                const leadPrompt = session.entries[0]?.prompt ?? 'Untitled session';
+                const lastImage = [...session.entries]
+                  .reverse()
+                  .flatMap((entry) => entry.turn?.images ?? [])
+                  .at(-1);
+                const sessionRunning = session.entries.at(-1)?.turn?.state === 'queued'
+                  || session.entries.at(-1)?.turn?.state === 'generating';
+
+                return (
+                  <li key={session.id} className={'session-item' + (isSelected ? ' is-active' : '')}>
+                    <button
+                      type="button"
+                      className="session-link"
+                      title={leadPrompt}
+                      onClick={() => switchSession(session.id)}
+                    >
+                      <span className="session-thumb" aria-hidden="true">
+                        {lastImage ? (
+                          <img src={lastImage.url} alt="" />
+                        ) : (
+                          <span className={sessionRunning ? 'thumb-pulse' : 'thumb-aperture'} />
+                        )}
+                      </span>
+                      <span className="session-meta">
+                        <span className="session-name">{leadPrompt}</span>
+                        <span className="session-sub">{sessionRunning ? 'Generating image' : formatRelativeTime(session.updatedAt)}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="session-delete"
+                      aria-label={`Delete session ${leadPrompt.slice(0, 24)}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        thread.deleteSession(session.id);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </li>
+                );
               })}
-            </section>
+            </ul>
+          )}
+        </div>
+
+      </aside>
+
+      <div className="studio">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="icon-button mobile-menu"
+              aria-label="Open sessions"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <span className="hamburger" aria-hidden="true"><i /><i /></span>
+            </button>
+            <div className="mobile-brand brand"><Mark /> Stillroom</div>
+            <div className="desktop-title">
+              {sessionTitle ?? 'Image studio'}
+            </div>
           </div>
-          <div className="dock"><div className="layout">{promptBox}</div></div>
-        </>}
-      </main>
+
+          <div className="mobile-action">{newSession}</div>
+        </header>
+
+        <main className={isEmpty ? 'main main-empty' : 'main main-thread'}>
+          {isEmpty ? (
+            <section className="welcome layout" aria-labelledby="page-title">
+              <div className="welcome-copy">
+                <h1 id="page-title">Create an image</h1>
+                <p>Describe the subject, setting, and lighting. You can refine the result in this session.</p>
+              </div>
+
+              {promptBox}
+
+              <section className="suggestions" aria-labelledby="examples-title">
+                <h2 id="examples-title">Example prompts</h2>
+                <div className="suggestion-list">
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion.id}
+                      type="button"
+                      className="suggestion"
+                      onClick={() => usePrompt(suggestion.prompt)}
+                    >
+                      <span className={'sample sample-' + suggestion.id} aria-hidden="true" />
+                      <span className="suggestion-title">{suggestion.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </section>
+          ) : (
+            <>
+              <h1 className="visually-hidden">Creative session</h1>
+              <div
+                className="conversation"
+                ref={conversation}
+                onScroll={(event) => {
+                  const element = event.currentTarget;
+                  followTail.current = element.scrollHeight - element.clientHeight - element.scrollTop < 110;
+                }}
+              >
+                <section className="thread layout" aria-label="Creative conversation">
+                  {thread.entries.map((entry) => {
+                    const turn = entry.turn;
+                    const isCurrent = lastId === entry.id;
+                    const showProgress = isCurrent && (!turn || thread.isRunning)
+                      && !thread.problem && !turn?.images.length;
+                    const label = !turn
+                      ? 'Sending prompt…'
+                      : turn.state === 'queued'
+                        ? 'Waiting in queue…'
+                        : 'Creating image…';
+
+                    return (
+                      <article className="turn" key={entry.id}>
+                        <div className="user-message">
+                          {entry.reference && (
+                            <div className="user-ref">
+                              <img src={entry.reference.url} alt="Image to refine" />
+                              <span>Reference image</span>
+                            </div>
+                          )}
+                          <p>{entry.prompt}</p>
+                        </div>
+
+                        <div className="agent-message">
+                          <div className="agent-label">
+                            <Mark />
+                            <span>Stillroom</span>
+                          </div>
+                          <div className="agent-content">
+                            {showProgress && <GenerationCanvas label={label} />}
+
+                            {turn?.images.map((image) => (
+                              <ResultImage
+                                key={image.artifactId + image.url}
+                                image={image}
+                                reference={entry.reference}
+                                prompt={entry.prompt}
+                                disabled={pending || waiting}
+                                onRefine={() => usePrompt('', image)}
+                                onLoadChanged={syncScroll}
+                              />
+                            ))}
+
+                            {turn?.state === 'failed' && (
+                              <div className="notice" role="status">
+                                <h3>
+                                  {turn.detail === 'Generation was cancelled.'
+                                    ? 'Generation cancelled'
+                                    : 'No image generated'}
+                                </h3>
+                                <p>{turn.detail ?? 'Try the prompt again or edit it.'}</p>
+                                {isCurrent && (
+                                  <button
+                                    type="button"
+                                    className="quiet-button"
+                                    onClick={() => usePrompt(entry.prompt, entry.reference)}
+                                  >
+                                    Edit prompt
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            {isCurrent && waiting && !turn?.retryInputId && turn?.inputs.map((request) => (
+                              <Clarification
+                                key={request.id}
+                                request={request}
+                                disabled={pending}
+                                onAnswer={(value) => thread.answer(request.id, value)}
+                              />
+                            ))}
+
+                            {isCurrent && waiting && !turn?.inputs.length && !thread.problem && !thread.command && (
+                              <div className="notice" role="status">
+                                <p>{turn?.detail ?? 'The agent paused. Check the run for an update.'}</p>
+                                <button
+                                  type="button"
+                                  className="quiet-button"
+                                  disabled={thread.checking}
+                                  onClick={thread.reconnect}
+                                >
+                                  Check run
+                                </button>
+                              </div>
+                            )}
+
+                            {isCurrent && thread.problem && (
+                              <div className="notice notice-alert" role="alert">
+                                <p>{thread.problem}</p>
+                                <button type="button" className="quiet-button" onClick={thread.reconnect}>
+                                  {thread.command ? 'Retry request' : 'Reconnect'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              </div>
+              <div className="dock">
+                <div className="layout">{promptBox}</div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
     </div>
-  </div>;
+  );
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

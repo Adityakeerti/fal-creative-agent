@@ -1,37 +1,11 @@
 import { useEffect, useRef } from 'react';
 
 const TAU = Math.PI * 2;
-const pixels = [
-  '#6f8fe4',
-  '#9cb8ff',
-  '#c9dcff',
-  '#dee9fb',
-  '#e0a88e',
-];
+const COLORS = ['#243b39', '#34534f', '#4d716a', '#70a598', '#a8d7c4', '#d9eada'];
 
-type Particle = {
-  x: number;
-  y: number;
-  depth: number;
-  phase: number;
-  size: number;
-  color: string;
-};
-
-function makeParticles(): Particle[] {
-  return Array.from({ length: 470 }, (_, index) => {
-    const phase = Math.random() * TAU;
-    const radius = Math.sqrt(Math.random());
-    const paletteIndex = index % 11 === 0 ? 4 : index % 4;
-    return {
-      x: Math.cos(phase) * radius,
-      y: Math.sin(phase) * radius,
-      depth: Math.random() - 0.5,
-      phase,
-      size: 0.75 + Math.random() * 1.9,
-      color: pixels[paletteIndex],
-    };
-  });
+function cellSeed(column: number, row: number) {
+  const value = Math.sin(column * 45.71 + row * 97.83) * 14831.7;
+  return value - Math.floor(value);
 }
 
 export function GenerationCanvas({ label }: { label: string }) {
@@ -39,55 +13,67 @@ export function GenerationCanvas({ label }: { label: string }) {
 
   useEffect(() => {
     const element = canvas.current;
-    const context = element?.getContext('2d');
+    const context = element?.getContext('2d', { alpha: false });
     if (!element || !context) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const particles = makeParticles();
+    const startedAt = performance.now();
     let width = 0;
     let height = 0;
     let frame = 0;
-    let lastDraw = -Infinity;
+    let lastPaint = -Infinity;
+    let columns = 0;
+    let rows = 0;
+    let seeds: number[] = [];
 
-    function draw(time: number) {
-      if (!context) return;
-      context.clearRect(0, 0, width, height);
+    function paint(seconds: number) {
+      if (!context || !columns || !rows) return;
+      const cellWidth = width / columns;
+      const cellHeight = height / rows;
+      context.fillStyle = '#182623';
+      context.fillRect(0, 0, width, height);
 
-      const scale = Math.min(width * 0.42, height * 0.54);
-      const angle = time * 0.00034;
-      const yaw = Math.sin(angle) * 0.29 - 0.16;
-      const cosine = Math.cos(yaw);
-      const sine = Math.sin(yaw);
+      for (let row = 0; row < rows; row++) {
+        const y = (row + 0.5) / rows;
+        const bend = Math.sin(y * TAU - seconds * 2.1) * 0.12;
 
-      for (const p of particles) {
-        const wave = Math.sin(angle * 4 - p.x * 4 + p.phase * 0.58);
-        const scatter = 0.86 + 0.22 * wave;
-        const x = p.x * 1.54 * scatter + Math.cos(angle * 1.9 + p.phase) * p.depth * 0.23;
-        const y = p.y * 0.91 * scatter + Math.cos(x * 3 + angle * 2.2) * 0.1;
-        const z = p.depth * 0.62 + 0.27 * wave;
-        const depth = x * sine + z * cosine;
-        const perspective = 2.35 / (2.35 + depth);
-        const screenX = width * 0.5 + (x * cosine - z * sine) * perspective * scale;
-        const screenY = height * 0.48 + (y * 0.87 + depth * 0.32) * perspective * scale;
-        const size = p.size * perspective;
-        context.globalAlpha = Math.max(0.12, 0.5 - depth * 0.31 + wave * 0.27);
-        context.fillStyle = p.color;
-        context.fillRect(screenX, screenY, size, size);
+        for (let column = 0; column < columns; column++) {
+          const x = (column + 0.5) / columns;
+          const seed = seeds[row * columns + column];
+          const phase = x * 0.82 + y * 0.47 + bend - seconds * 0.46;
+          const wave = (1 + Math.cos(phase * TAU)) / 2;
+          const wake = Math.pow(wave, 2.8);
+          const flicker = Math.sin(seconds * 3.8 + seed * TAU + x * 13);
+          const brightness = wake * (0.84 + seed * 0.22) + flicker * 0.1;
+          const tone = Math.floor(Math.max(0, Math.min(0.999, brightness)) * COLORS.length);
+
+          const scale = 0.27 + wake * 0.62 + seed * 0.09;
+          const drift = Math.sin(y * 8 - seconds * 3.3 + seed * 3) * wake * cellWidth * 0.45;
+          const tileWidth = cellWidth * scale;
+          const tileHeight = cellHeight * scale;
+
+          context.fillStyle = COLORS[tone];
+          context.fillRect(
+            (column + 0.5) * cellWidth - tileWidth / 2 + drift,
+            (row + 0.5) * cellHeight - tileHeight / 2,
+            tileWidth,
+            tileHeight,
+          );
+        }
       }
-      context.globalAlpha = 1;
     }
 
-    function tick(time: number) {
-      if (time - lastDraw >= 32) {
-        draw(time);
-        lastDraw = time;
+    function tick(now: number) {
+      if (now - lastPaint >= 30) {
+        paint((now - startedAt) / 1000);
+        lastPaint = now;
       }
       frame = requestAnimationFrame(tick);
     }
 
     function updateMotion() {
       cancelAnimationFrame(frame);
-      if (reducedMotion.matches) draw(900);
+      if (reducedMotion.matches) paint(0.6);
       else frame = requestAnimationFrame(tick);
     }
 
@@ -95,10 +81,14 @@ export function GenerationCanvas({ label }: { label: string }) {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       width = entry.contentRect.width;
       height = entry.contentRect.height;
+      columns = Math.max(1, Math.round(width / 10));
+      rows = Math.max(1, Math.round(height / 10));
+      seeds = Array.from({ length: columns * rows }, (_, index) =>
+        cellSeed(index % columns, Math.floor(index / columns)));
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (reducedMotion.matches) draw(900);
+      paint(reducedMotion.matches ? 0.6 : (performance.now() - startedAt) / 1000);
     });
 
     observer.observe(element);
@@ -112,11 +102,12 @@ export function GenerationCanvas({ label }: { label: string }) {
     };
   }, []);
 
-  return <div className="generation" role="status">
-    <div className="generation-frame">
-      <canvas ref={canvas} aria-hidden="true" />
-      <div className="frame-corners" aria-hidden="true"><i /><i /><i /><i /></div>
+  return (
+    <div className="generation" role="status">
+      <div className="generation-frame">
+        <canvas ref={canvas} aria-hidden="true" />
+      </div>
+      <p className="generation-label">{label}</p>
     </div>
-    <p className="generation-label"><span className="activity-dot" aria-hidden="true" />{label}</p>
-  </div>;
+  );
 }

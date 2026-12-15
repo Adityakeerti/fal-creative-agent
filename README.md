@@ -7,12 +7,12 @@ A text-to-image creative chat for people who need a product image they can itera
 - Generate a still image from a text prompt and show it in the conversation.
 - Refine a generated image in the same conversation by referencing its fal artifact.
 - Show queued, generating, input, and failure states. Let users answer agent questions and approvals in context.
-- Resume the active thread after a same-tab refresh and retry uncertain submissions with the same idempotency key.
+- Reopen sessions saved in this browser, resume an active run after refreshing, and retry uncertain submissions with the same idempotency key.
 
 ## Version 2, in priority order
 
 1. **Reference image uploads** let creators work with the products and brand assets they already have.
-2. **Saved conversation history** lets creators reopen previous work and reuse its results.
+2. **Cross-device session history** lets creators continue the same work on another device.
 3. **Video generation** lets creators turn a finished still into motion assets.
 
 ## Run locally
@@ -27,14 +27,14 @@ For the production build, run `npm run build` then `npm start` and open [the bui
 
 ## Quick walkthrough
 
-1. Choose **Studio product shot**, then **Generate**.
+1. Choose **Cobalt ceramic mug**, then **Generate image**.
 2. Refresh while the job is queued or generating. The app checks that same response after reload.
 3. If the agent asks a question or requests approval, respond in the thread.
-4. When an image appears, choose **Refine image** and enter *Make the lighting warmer*. **New session** starts a fresh thread.
+4. When an image appears, choose **Refine image** and enter *Make the lighting warmer*. **New session** starts a fresh thread, and the sidebar keeps earlier sessions available in the same browser.
 
 ## How it works
 
-The React client sends one turn at a time to the Express server. The server uses the fal Agent SDK to create a background response, retrieve its current state, and answer pending input. The browser polls every two seconds while the response is active and keeps the thread and pending command in session storage. An uncertain write can be replayed with the same request body and idempotency key. A refinement starts a new response with the existing conversation and artifact IDs. fal holds execution state, and the browser displays the returned image URLs.
+The React client sends one turn at a time to the Express server. The server uses the fal Agent SDK to create a background response, retrieve its current state, and answer pending input. The browser polls every two seconds while the response is active and keeps sessions and pending commands in browser storage. An uncertain write can be replayed with the same request body and idempotency key. A refinement starts a new response with the existing conversation and artifact IDs. fal holds execution state, and the browser displays the returned image URLs.
 
 - `server/` contains the fal integration, response mapping, and HTTP routes.
 - `src/` contains the chat UI and browser-side submission, polling, and recovery logic.
