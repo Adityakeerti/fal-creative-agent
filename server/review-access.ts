@@ -6,7 +6,7 @@ type ReviewFailure = { status: 401 | 503; headers: Record<string, string>; messa
 
 export function checkReviewAccess(authorization: string | null | undefined): ReviewFailure | null {
   const code = process.env.DEMO_ACCESS_CODE?.trim();
-  if (!code || code.length < 24) {
+  if (!code) {
     return {
       status: 503,
       headers: reviewHeaders,

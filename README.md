@@ -6,8 +6,9 @@ A text-to-image creative chat for people who need a product image they can itera
 
 - Generate a still image from a text prompt and show it in the conversation.
 - Refine a generated image in the same conversation and compare it with the original using the Before / After slider.
-- Show queued, generating, input, and failure states. Let users answer agent questions and approvals in context.
+- Show queued, generating, input, and failure states with an animated generation card. Let users answer agent questions and approvals in context.
 - Reopen sessions saved in this browser, resume an active run after refreshing, and retry uncertain submissions with the same idempotency key.
+- Start with an example prompt or add lighting, lens and film, and backdrop details with Craft. Inspect and zoom results, copy the prompt, or download the image.
 
 ## Version 2, in priority order
 
@@ -28,10 +29,10 @@ For the production build, run `npm run build` then `npm start` and open [the bui
 ## Host a reviewer demo on Vercel
 
 1. Import this repository into Vercel. The project configuration builds the Vite frontend into `dist` and exposes the turn API through Node.js functions on the same origin.
-2. In the Vercel project’s Production environment, add `FAL_KEY` and `DEMO_ACCESS_CODE` as server-side secrets. Use a randomly generated access code of at least 24 characters, for example `openssl rand -hex 16`.
+2. In the Vercel project’s Production environment, add `FAL_KEY` and `DEMO_ACCESS_CODE` as server-side secrets. Set `DEMO_ACCESS_CODE` to the password you plan to share privately with reviewers.
 3. Deploy and open the production URL. The browser prompts for the username `reviewer` and the access code. Share those review details privately with the intended reviewers. The app uses one shared reviewer identity for this demo.
 
-The hosted page and turn API require the reviewer code. A missing or short code blocks access to both. The local `npm run dev` and `npm start` commands retain their existing workflow.
+The hosted page and turn API require the reviewer code. To run the app locally, follow the setup above.
 
 ## Quick walkthrough
 

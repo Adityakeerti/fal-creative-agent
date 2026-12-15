@@ -8,10 +8,10 @@ test('the hosted review gate requires configured credentials', () => {
     delete process.env.DEMO_ACCESS_CODE;
     assert.equal(checkReviewAccess(null)?.status, 503);
 
-    process.env.DEMO_ACCESS_CODE = 'too-short';
+    process.env.DEMO_ACCESS_CODE = '  ';
     assert.equal(checkReviewAccess(null)?.status, 503);
 
-    const code = 'fixture-code-used-only-for-tests';
+    const code = 'test';
     process.env.DEMO_ACCESS_CODE = code;
     const valid = Buffer.from('reviewer:' + code).toString('base64');
     const wrong = Buffer.from('reviewer:invalid').toString('base64');

@@ -4,8 +4,9 @@
 
 - Generate a still image from a text prompt and display it in the chat.
 - Refine an existing result in the same thread and compare it with the original.
-- Show generation progress, agent questions and approvals, and actionable errors.
+- Show an animated generation card, agent questions and approvals, and actionable errors.
 - Reopen sessions saved in the same browser, recover an active run after refresh, and reuse an uncertain submission when retrying.
+- Offer example prompts and Craft controls for lighting, lens and film, and backdrop. Let users zoom, copy the prompt, and download images.
 
 ## Version 2, in priority order
 
@@ -15,13 +16,13 @@
 
 ## User problem
 
-An independent seller often starts with a rough idea for a product photo and sharpens it after seeing the first result. Stillroom makes that first step a single prompt and keeps revision in the same conversation. Example prompts show what kinds of detail to specify, and the image card gives users a direct way to refine a result.
+An independent seller often starts with a rough idea for a product photo and sharpens it after seeing the first result. Stillroom makes that first step a single prompt and keeps revision in the same conversation. The Before / After slider lets the seller judge whether a revision improved the shot.
 
 ## Scope and trade-offs
 
 The V1 concentrates on the path from a blank prompt to a useful image and one revision. The server lets fal coordinate generation and keeps the credential behind an API. Submitting and observing a run are separate operations. The browser checks progress periodically and keeps session history locally. That covers a refresh during a slow generation with a small amount of application state.
 
-I prioritized recoverable generation and clarification over account setup, media uploads, or a model picker. Uploads would make the app useful for real products with a fixed appearance and are the first V2 item. The initial workflow is text-to-image and is intended for local review.
+V1 starts with a text prompt and can reuse an image from the thread to make edits. Reviewers can try the flow on the hosted demo with shared access credentials. Reference image uploads are the first V2 item so users can start from products they already have.
 
 ## What I learned
 
