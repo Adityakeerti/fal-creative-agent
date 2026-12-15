@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.22.0" },
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "node --watch --env-file-if-exists=.env server/index.ts",
@@ -15,6 +17,7 @@
   },
   "dependencies": {
     "@fal-ai/client": "1.11.0-alpha.4",
+    "@fontsource-variable/geist": "^5.3.1",
     "express": "^5.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

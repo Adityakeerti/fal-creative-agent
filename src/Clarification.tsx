@@ -14,7 +14,7 @@ export function Clarification({ request, disabled, onAnswer }: Props) {
       <p>{request.prompt}</p>
       <div className="actions">
         {request.accepted_answers.map((decision) => (
-          <button key={decision} className={decision === 'approve' ? 'primary' : 'secondary'} type="button"
+          <button key={decision} className={decision === 'approve' ? 'primary' : 'quiet-button'} type="button"
             disabled={disabled} onClick={() => onAnswer({ kind: 'approval', decision })}>
             {decision === 'approve' ? 'Approve' : 'Decline'}
           </button>
@@ -64,7 +64,7 @@ export function Clarification({ request, disabled, onAnswer }: Props) {
     ))}
     <button className="primary" type="submit" disabled={disabled || !answers.length
       || answers.some((item) => !item.text && !item.selected_option_ids.length)}>
-      Send answer <span aria-hidden="true">→</span>
+      Send answer
     </button>
   </form>;
 }
