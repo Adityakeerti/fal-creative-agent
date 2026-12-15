@@ -80,7 +80,6 @@ export function ResultImage({ image, reference, prompt, disabled, onRefine, onLo
                 onLoadChanged();
               }}
             />
-            {revealing && <GenerationCanvas label="" compact />}
             <span className="image-expand" aria-hidden="true">↗</span>
           </button>
         )}
